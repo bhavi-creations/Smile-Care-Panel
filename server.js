@@ -42,8 +42,9 @@ export function panelServer(pool) {
       // APP_HOST in .env (e.g. panel.example.com) allows the live domain.
       const hosts = ['127.0.0.1:'+port, 'localhost:'+port,
         ...(process.env.APP_HOST || '').split(',').map(h => h.trim()).filter(Boolean)];
-      if (!hosts.includes(host) ||
-          (req.headers.origin && !['http://'+host, 'https://'+host].includes(req.headers.origin))) {
+      // Behind the Apache proxy the Host is 127.0.0.1:port but the browser Origin is the live domain.
+      const origins = hosts.flatMap(h => ['http://'+h, 'https://'+h]);
+      if (!hosts.includes(host) || (req.headers.origin && !origins.includes(req.headers.origin))) {
         throw new PanelError('Local requests only.',403);
       }
       const path = req.url.split('?')[0];

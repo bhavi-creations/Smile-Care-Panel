@@ -1,9 +1,21 @@
-# XAMPP is a local entry point. Only the Node server serves the panel and API.
+# Apache only forwards to the Node server (server.js). Node serves the panel and API.
 Options -Indexes
-Require local
 RewriteEngine On
+
+# Private files (credentials, database, sources, backups) are never served.
+RewriteRule (?:^|/)\.(?!well-known/) - [F]
+RewriteRule ^(?:database|node_modules|test|docs)(?:/|$) - [F,NC]
+RewriteRule \.(?:sql|zip|backup|log|md|json|cmd|js|env|txt)$ - [F,NC]
+
+# Local XAMPP (localhost): start page that redirects once Node is running.
+RewriteCond %{HTTP_HOST} ^(?:localhost|127\.0\.0\.1)(?::\d+)?$ [NC]
 RewriteRule ^(?:prototype/?)?$ prototype/index.php [NC,END]
+RewriteCond %{HTTP_HOST} ^(?:localhost|127\.0\.0\.1)(?::\d+)?$ [NC]
 RewriteRule ^(?:prototype/)?index\.(?:html|php)$ prototype/index.php [NC,END]
+RewriteCond %{HTTP_HOST} ^(?:localhost|127\.0\.0\.1)(?::\d+)?$ [NC]
 RewriteRule ^prototype/bhavi-logo\.webp$ - [END]
-# Keep .local (credentials, PostgreSQL files and backups), SQL and archives private.
+RewriteCond %{HTTP_HOST} ^(?:localhost|127\.0\.0\.1)(?::\d+)?$ [NC]
 RewriteRule ^ - [F]
+
+# Live (subdomain): forward every request to Node on port 3000 (needs mod_proxy + mod_proxy_http).
+RewriteRule ^(.*)$ http://127.0.0.1:3000/$1 [P,END]
