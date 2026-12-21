@@ -5,7 +5,7 @@ RewriteEngine On
 # Private files (credentials, database, sources, backups) are never served.
 RewriteRule (?:^|/)\.(?!well-known/) - [F]
 RewriteRule ^(?:database|node_modules|test|docs)(?:/|$) - [F,NC]
-RewriteRule \.(?:sql|zip|backup|log|md|json|cmd|js|env|txt)$ - [F,NC]
+RewriteRule \.(?:sql|zip|backup|log|md|json|cmd|js|cjs|env|txt)$ - [F,NC]
 
 # Local XAMPP (localhost): start page that redirects once Node is running.
 RewriteCond %{HTTP_HOST} ^(?:localhost|127\.0\.0\.1)(?::\d+)?$ [NC]
@@ -17,5 +17,9 @@ RewriteRule ^prototype/bhavi-logo\.webp$ - [END]
 RewriteCond %{HTTP_HOST} ^(?:localhost|127\.0\.0\.1)(?::\d+)?$ [NC]
 RewriteRule ^ - [F]
 
-# Live (subdomain): forward every request to Node on port 3000 (needs mod_proxy + mod_proxy_http).
+# Live (subdomain): cPanel "Setup Node.js App" (Passenger) runs app.cjs itself.
+# Without Passenger, forward to Node on port 3000 (start it with `pm2 start app.cjs`).
+<IfModule !mod_passenger.c>
 RewriteRule ^(.*)$ http://127.0.0.1:3000/$1 [P,END]
+</IfModule>
+ErrorDocument 503 "Smile Care server is not running. Start the Node.js app (app.cjs) on the server."

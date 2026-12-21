@@ -2,6 +2,7 @@
   "name": "smile-care-panel",
   "version": "1.0.0",
   "private": true,
+  "main": "app.cjs",
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {

@@ -81,10 +81,12 @@ export function panelServer(pool) {
   });
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Used by `node server.js`, and by app.cjs on hosting (cPanel Node.js App / Passenger, pm2).
+export async function start() {
   const pool = await openDatabase();
   const server = panelServer(pool);
-  const port = Number(process.env.PORT || 3000);
+  // Passenger passes a non-numeric PORT and handles listen itself.
+  const port = /^\d+$/.test(process.env.PORT || '') ? Number(process.env.PORT) : (process.env.PORT || 3000);
   server.on('error', async error => {
     await pool.end();
     if (error.code !== 'EADDRINUSE') throw error;
@@ -100,3 +102,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.once(signal,() => server.close(() => pool.end()));
   }
 }
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await start();
