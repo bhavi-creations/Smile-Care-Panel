@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import pg from 'pg';
 import { localConnection } from './local.js';
 import { sample, sampleDate } from './sample.js';
@@ -61,8 +61,22 @@ export async function transaction(pool, fn) {
   }
 }
 
+// Live server: put DB_NAME, DB_USER, DB_PASSWORD (optional DB_HOST, DB_PORT, DB_SSL) in .env.
+// Without DB_NAME the app uses the private local PostgreSQL cluster as before.
+const envFile = new URL('../.env', import.meta.url);
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+
+export function liveConnection(env = process.env) {
+  if (!env.DB_NAME) return null;
+  if (!env.DB_USER || !env.DB_PASSWORD) throw new Error('Set DB_USER and DB_PASSWORD in .env.');
+  return {host:env.DB_HOST || '127.0.0.1', port:Number(env.DB_PORT || 5432), database:env.DB_NAME,
+    user:env.DB_USER, password:env.DB_PASSWORD, connectionTimeoutMillis:5000,
+    ...(env.DB_SSL === 'true' ? {ssl:{rejectUnauthorized:false}} : {})};
+}
+
 export async function openDatabase() {
-  const pool = new pg.Pool({...await localConnection(), options:'-c timezone=Asia/Kolkata'});
+  const config = liveConnection() || await localConnection();
+  const pool = new pg.Pool({...config, options:'-c timezone=Asia/Kolkata'});
   pool.on('error', error => console.error('PostgreSQL connection lost', error.code));
   try {
     await transaction(pool, async db => {

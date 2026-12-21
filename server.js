@@ -39,8 +39,11 @@ export function panelServer(pool) {
     try {
       const host = req.headers.host;
       const port = req.socket.localPort;
-      if (!['127.0.0.1:'+port, 'localhost:'+port].includes(host) ||
-          (req.headers.origin && req.headers.origin !== 'http://'+host)) {
+      // APP_HOST in .env (e.g. panel.example.com) allows the live domain.
+      const hosts = ['127.0.0.1:'+port, 'localhost:'+port,
+        ...(process.env.APP_HOST || '').split(',').map(h => h.trim()).filter(Boolean)];
+      if (!hosts.includes(host) ||
+          (req.headers.origin && !['http://'+host, 'https://'+host].includes(req.headers.origin))) {
         throw new PanelError('Local requests only.',403);
       }
       const path = req.url.split('?')[0];
@@ -87,8 +90,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.error('Port '+port+' is in use. If Smile Care is already running, open http://127.0.0.1:'+port);
     process.exitCode = 1;
   });
-  server.listen(port,'127.0.0.1',() => {
-    console.log('Smile Care Panel is running at http://127.0.0.1:'+port);
+  const bind = process.env.HOST || '127.0.0.1';
+  server.listen(port,bind,() => {
+    console.log('Smile Care Panel is running at http://'+bind+':'+port);
     console.log('Local PostgreSQL demo. Use test data only. Press Ctrl+C to stop the app.');
   });
   for (const signal of ['SIGINT','SIGTERM']) {
