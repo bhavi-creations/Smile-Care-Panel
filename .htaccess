@@ -1,0 +1,9 @@
+# XAMPP is a local entry point. Only the Node server serves the panel and API.
+Options -Indexes
+Require local
+RewriteEngine On
+RewriteRule ^(?:prototype/?)?$ prototype/index.php [NC,END]
+RewriteRule ^(?:prototype/)?index\.(?:html|php)$ prototype/index.php [NC,END]
+RewriteRule ^prototype/bhavi-logo\.webp$ - [END]
+# Keep .local (credentials, PostgreSQL files and backups), SQL and archives private.
+RewriteRule ^ - [F]
