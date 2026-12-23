@@ -6,6 +6,15 @@
 
 ## Run on a live server (cPanel subdomain)
 
+### Private MySQL package
+
+1. Set the hosting account details in `.local/live/.env` on the development computer. Run `php -d extension=zip tools/package-subdomain.php` from the project directory.
+2. The resulting `.local/Smile-Care-Subdomain-Private.zip` contains the database password in `includes/hosting.php`. Keep the ZIP private. After a password change, update the private file and rebuild the package.
+3. Enable `pdo_mysql` and restrict access to the demo in the hosting control panel. Extract the archive outside the public web directory. Upload its contents directly into the subdomain document root, with `index.php`, `api.php`, `includes/` and `database/` at the same level. Preserve all `.htaccess` files. A separate `.env` upload is unnecessary.
+4. When deploying through Git, copy `includes/hosting.php` from the private package to the server separately. Git ignores this file. If the server or a site `.env` already sets `DB_NAME`, the panel uses that configuration instead of the packaged settings.
+
+### Manual configuration
+
 1. Restrict access to the demo folder in the hosting control panel before uploading it. There is no application login. Use only test data.
 2. For a phpMyAdmin database, enable **pdo_mysql** in PHP 8.x. Use a dedicated empty MySQL 8.0.16+ or MariaDB 10.4+ database. Give the database user CREATE, REFERENCES, SELECT, INSERT, UPDATE and DELETE permissions on that database.
 3. Upload `index.php`, `api.php`, `.htaccess`, `assets/`, `includes/`, `database/.htaccess` and `database/mysql.sql`. Preserve the hidden files. Keep the local cluster, development files and backups off the server.

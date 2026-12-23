@@ -31,7 +31,7 @@ function open_mysql_database(array $c): Db
         $pdo = new PDO($dsn, $c['user'], $c['password'], $options);
     } catch (PDOException $error) {
         error_log('Smile Care MySQL connection failed, driver code ' . ($error->errorInfo[1] ?? $error->getCode()));
-        throw new PanelError('Could not connect to MySQL. Check the database settings in .env and the user’s access to the database.', 503);
+        throw new PanelError('Could not connect to MySQL. Check the host, database name, password and database user permissions.', 503);
     }
     $pdo->exec("set time_zone = '+05:30'");
     $pdo->exec('set session transaction isolation level repeatable read');
@@ -61,7 +61,7 @@ function install_mysql(Db $db): void
         if (mysql_installed($pdo)) return;
         $tables = $pdo->query('show tables')->fetchAll(PDO::FETCH_COLUMN);
         if ($tables && !in_array('smile_care_install', $tables, true)) {
-            throw new PanelError('This database already contains other tables. Select an empty Smile Care database in .env.', 503);
+            throw new PanelError('This database already contains other tables. Select an empty Smile Care database in the hosting settings.', 503);
         }
         // MySQL commits DDL immediately. Rerun incomplete setup before seeding in one transaction.
         $schema = file_get_contents(dirname(__DIR__) . '/database/mysql.sql');

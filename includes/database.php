@@ -7,13 +7,14 @@ require_once __DIR__ . '/read.php';
 
 date_default_timezone_set('Asia/Kolkata');
 
-// Live server: choose mysql or pgsql in .env. Never put credentials in PHP.
-// Variables already set on the server take priority, as before.
-function load_env(): void
+// Read settings without modifying the PHP process. Some shared hosts disable putenv().
+function read_env_file(string $file): array
 {
-    $file = dirname(__DIR__) . '/.env';
-    if (!is_file($file)) return;
-    foreach (file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+    $lines = @file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    if ($lines === false) throw new PanelError('PHP could not read the database configuration. Check file permissions.', 503);
+    $settings = [];
+    foreach ($lines as $line) {
+        $line = preg_replace('/^\xEF\xBB\xBF/', '', $line);
         if (!preg_match('/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/', $line, $m)) continue;
         $value = $m[2];
         if (preg_match('/^"(.*)"$/s', $value, $q)) {
@@ -23,17 +24,40 @@ function load_env(): void
         } else {
             $value = preg_replace('/\s+#.*$/', '', $value);
         }
-        if (getenv($m[1]) === false) {
-            putenv($m[1] . '=' . $value);
-            $_ENV[$m[1]] = $value;
-        }
+        $settings[$m[1]] = $value;
     }
+    return $settings;
+}
+
+function server_setting(string $name): ?string
+{
+    $value = function_exists('getenv') ? getenv($name) : false;
+    if ($value === false || $value === '') $value = $_ENV[$name] ?? $_SERVER[$name] ?? null;
+    return is_string($value) && $value !== '' ? $value : null;
+}
+
+function load_env(): array
+{
+    static $settings;
+    if (isset($settings)) return $settings;
+    $file = dirname(__DIR__) . '/.env';
+    $values = is_file($file) ? read_env_file($file) : [];
+    $hosting = __DIR__ . '/hosting.php';
+    // Use the private package only when the server and .env have no database selected.
+    if (server_setting('DB_NAME') === null && empty($values['DB_NAME']) && is_file($hosting)) {
+        if (!is_readable($hosting)) throw new PanelError('PHP cannot read includes/hosting.php. Check file permissions.', 503);
+        $config = require $hosting;
+        if (!is_array($config) || empty($config['DB_NAME'])) {
+            throw new PanelError('The hosting configuration is incomplete. Re-extract the private subdomain ZIP.', 503);
+        }
+        $values = $config + $values;
+    }
+    return $settings = $values;
 }
 
 function env(string $name, string $default = ''): string
 {
-    $value = getenv($name);
-    return $value === false ? $default : $value;
+    return server_setting($name) ?? load_env()[$name] ?? $default;
 }
 
 // Without DB_NAME the app uses the private local PostgreSQL cluster in .local (development only).
@@ -48,7 +72,9 @@ function connection_config(): array
             'user' => env('DB_USER'), 'password' => env('DB_PASSWORD'), 'ssl' => env('DB_SSL') === 'true'];
     }
     $home = dirname(__DIR__) . '/.local/';
-    if (!is_file($home . 'smile_app.txt')) throw new PanelError('No local database is configured. Set DB_NAME, DB_USER and DB_PASSWORD in .env.', 503);
+    if (!is_file($home . 'smile_app.txt')) {
+        throw new PanelError('Database settings are missing. Extract the private subdomain ZIP beside index.php or configure .env.', 503);
+    }
     $port = is_file($home . 'postgres-port.txt') ? (int)trim(file_get_contents($home . 'postgres-port.txt')) : 55432;
     if ($port < 1 || $port > 65535) throw new RuntimeException('Set .local/postgres-port.txt to a port number between 1 and 65535.');
     return ['driver' => 'pgsql', 'local' => true, 'host' => '127.0.0.1', 'port' => $port, 'database' => 'smile_care', 'user' => 'smile_app',

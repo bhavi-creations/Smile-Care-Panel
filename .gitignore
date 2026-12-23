@@ -1,5 +1,7 @@
 node_modules/
 .local/
 .env
+/includes/hosting.php
+Smile-Care-Subdomain-Private.zip
 *.log
 *.backup
