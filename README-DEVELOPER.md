@@ -2,21 +2,30 @@
 
 **Product:** Smile Care Panel, dental clinic CRM (multi-clinic SaaS)
 **Owner:** Bhavi Creations Pvt Ltd
-**Status** Local demo with a Node.js server and PostgreSQL persistence.
+**Status:** Demo with a PHP backend and PostgreSQL persistence. No Node.js server is needed.
 
-## Start on Windows
+## Run on a live server (cPanel subdomain)
 
-Double-click **Start Smile Care.cmd** and keep the terminal open. Visit [Smile Care Panel](http://127.0.0.1:3000/). Opening the HTML file directly shows a link to the running app. The first start creates two sample clinics. Select **All clinics** to add an empty clinic with the default price list.
+1. Upload the whole project folder to the subdomain document root (for example `public_html/panel`). Keep `.htaccess`, `includes/.htaccess` and `database/.htaccess`.
+2. In cPanel **Select PHP Version → Extensions**, enable **pdo_pgsql**. PHP 7.4 or newer works; PHP 8.x is recommended.
+3. Create a PostgreSQL database and user in cPanel. Copy `.env.example` to `.env` and enter `DB_NAME`, `DB_USER`, `DB_PASSWORD` (and `DB_HOST`/`DB_PORT` if different).
+4. Open the subdomain. On the first request the tables and two sample clinics are created automatically from `database/standalone.sql`, `schema.sql` and `panel.sql`.
 
-If you use XAMPP, [the project folder](http://localhost/Smile-Care-Panel-Code/) and the old `prototype/index.php` and `prototype/index.html` links open the same panel. Apache shows startup instructions until Node is listening on port 3000, then redirects to the panel. Keep `.htaccess` in place with Apache overrides and `mod_rewrite` enabled. It blocks web access to private project files. If you set a custom `PORT`, open the address printed by Node directly.
+Optional: set `APP_HOST=panel.example.com` in `.env` to accept requests for that domain only.
 
-**Use test data only.** The demo has no authentication or access control. Anyone with local access to the panel can switch clinics and roles and read the selected clinic's records. Do not expose this server to a network or enter real patient, bank, identity or API credentials. OTP, WhatsApp and Razorpay are simulations. Document, lab attachment and purchase bill fields save file names only. Clinic logos are stored in PostgreSQL.
+## Run on Windows (XAMPP)
 
-The app was tested with Node.js 24 and PostgreSQL 18 on Windows. It needs Node.js 22 or newer and PostgreSQL server tools. If installed outside the standard location, set `PG_BIN` to the PostgreSQL bin directory. For a source checkout, run `npm.cmd ci` once and then `npm.cmd start`. The launcher installs missing packages automatically.
+1. In `C:\xampp\php\php.ini` remove the `;` in front of `extension=pdo_pgsql`, then restart Apache in the XAMPP control panel.
+2. Start Apache and open [Smile Care](http://localhost/Smile-Care-Panel/). With an existing `.local/postgres` database and no `.env`, the first localhost request starts the private database if needed. Allow a few seconds after a restart.
+3. The old `prototype/index.php` and `prototype/index.html` links redirect to the panel.
+
+For a separate PostgreSQL server, configure `.env` as above and start that server yourself. For the private database, PHP uses `pg_ctl.exe` from the matching PostgreSQL version under Program Files or from `PG_BIN`. If Apache cannot start it, double-click **Start Smile Care.cmd** and check `.local/pg_ctl.log` and `.local/postgres.log`.
+
+**Use test data only.** The demo has no authentication or access control. Anyone who can open the panel can switch clinics and roles and read the selected clinic's records. Do not enter real patient, bank, identity or API credentials. OTP, WhatsApp and Razorpay are simulations. Document, lab attachment and purchase bill fields save file names only. Clinic logos are stored in PostgreSQL.
 
 ### Local database
 
-The launcher creates a separate cluster under `.local/postgres`. It leaves the existing Windows PostgreSQL service alone. The database starts on demand and continues running after the web server exits. Each running copy needs its own port. This XAMPP folder uses `55433` in `.local/postgres-port.txt`. Installations without that file default to `55432`. The launcher checks the database directory before using a running instance.
+The `.local/postgres` cluster (created earlier by the Node version) keeps working. Its port is in `.local/postgres-port.txt` (default `55432`).
 
 | pgAdmin field | Value |
 |---|---|
@@ -28,9 +37,8 @@ The launcher creates a separate cluster under `.local/postgres`. It leaves the e
 
 Keep the entire `.local` folder private. It holds your working database, credentials, logs and backups. Do not delete it or include it in a shared copy.
 
-- Run `npm.cmd run db:backup` to save the current database as a timestamped PostgreSQL custom-format backup in `.local`. Copy backups to a private location outside the project. Use pgAdmin Restore or `pg_restore` on an empty database to recover a backup.
-- Stop the app with Ctrl+C. To stop its PostgreSQL instance too, run `npm.cmd run db:stop` from this project. The next start reuses the database.
-- Run `npm.cmd test` to check the API and database using temporary changes that roll back at the end.
+- Back up with pgAdmin **Backup** or `pg_dump -Fc`. Restore with pgAdmin **Restore** or `pg_restore` on an empty database.
+- Stop the local database with `pg_ctl -D .local\postgres stop` (from the PostgreSQL `bin` folder).
 - If a second tab saves first, the panel rejects the stale change. Reload to fetch the latest records before entering it again.
 
 ### SQL export
@@ -43,17 +51,18 @@ Keep the entire `.local` folder private. It holds your working database, credent
 
 | File | What it is |
 |---|---|
-| `prototype/index.html` | The approved HTML, CSS and vanilla JS interface. Forms use the local API. |
-| `.htaccess`, `prototype/index.php` | Local XAMPP shortcut to the Node server. |
-| `server.js` | Loopback HTTP server for the interface and clinic API. |
-| `database/local.js` | Creates, starts, stops and backs up the dedicated local cluster. |
-| `database/index.js`, `read.js`, `write.js` | Initialize tables and example records, load clinic data and commit form actions. |
+| `index.php` | The panel page (HTML). Unchanged interface. |
+| `assets/css/style.css`, `assets/js/app.js`, `assets/js/table-labels.js` | The approved CSS and vanilla JS interface, moved out of the HTML unchanged. Forms use `api.php`. |
+| `assets/img/bhavi-logo.webp` | Bhavi Creations logo, shown in the header. |
+| `api.php` | Clinic API: `GET api.php` (clinics), `GET api.php?id=…` (one clinic), `POST` to add a clinic or save a form action, `GET api.php?health`. |
+| `includes/database.php` | `.env` loading, PostgreSQL connection, first-time setup with sample records, saving with revision check. |
+| `includes/read.php`, `includes/write.php`, `includes/sample.php` | Load clinic data, commit form actions, sample records. |
+| `includes/helpers.php`, `includes/headers.php` | Shared helpers and security headers. |
 | `database/standalone.sql`, `database/panel.sql` | Local Auth compatibility definitions and additional fields for the UI. |
-| `prototype/bhavi-logo.webp` | Bhavi Creations logo, shown in the header. |
 | `database/schema.sql` | PostgreSQL / Supabase schema for the production build. It covers every module in the prototype, is multi-tenant by `clinic_id` and includes row-level security. |
 | `docs/WhatsApp-Guide-Smile-Care-Panel.pdf` | Client-facing note on WhatsApp linking and per-message cost. |
 
-The following sections describe the intended production build. The local server uses the database owner role. The production authorization policies require authenticated users and a separate implementation before deployment.
+The following sections describe the intended production build. The PHP backend uses the database owner role. The production authorization policies require authenticated users and a separate implementation before deployment.
 
 ---
 
@@ -139,7 +148,7 @@ Roles: **Doctor / owner** has full access. **Front desk** cannot see Staff & pay
 ## 5. Mapping prototype → production
 
 - The state object `S` holds the active clinic's data and temporary UI state. The API maps `S.patients` to `patients`, `S.inv` to `invoices` and `invoice_items`, and `S.pos` to `purchase_orders`. Prices are stored in paise.
-- `switchTenant()` fetches the selected clinic. GET and POST requests use `/api/clinics` or `/api/clinics/{id}`. Each write checks the clinic revision and runs in a transaction. UI role selection is for previews only.
+- `switchTenant()` fetches the selected clinic. GET and POST requests use `api.php` or `api.php?id={id}`. Each write checks the clinic revision and runs in a transaction. UI role selection is for previews only.
 - The `render()` / `V.*` (admin views) / `PV.*` (portal views) / `M.*` (modals) functions are the screen specs. Rebuild them as React components and keep the same fields, labels and order.
 - The demo actions (`toast(... 'demo')`) mark where a real integration is needed: the WhatsApp send, Razorpay link, OTP and file upload.
 
@@ -167,7 +176,7 @@ Roles: **Doctor / owner** has full access. **Front desk** cannot see Staff & pay
 
 ## 7. Previewing the interface
 
-Open [the running app](http://127.0.0.1:3000/) in Chrome or Edge. No build step is needed.
+Open the panel (your subdomain, or [the XAMPP folder](http://localhost/Smile-Care-Panel/)) in Chrome or Edge. No build step is needed.
 - **Header switch:** Patient portal / Clinic admin / All clinics.
 - **Patient portal:** click "See patient view after login", or log in with any OTP.
 - **Clinic admin:** change "Signed in as" to Front desk to see the restricted view.
