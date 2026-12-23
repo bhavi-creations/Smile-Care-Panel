@@ -2,14 +2,17 @@
 
 **Product:** Smile Care Panel, dental clinic CRM (multi-clinic SaaS)
 **Owner:** Bhavi Creations Pvt Ltd
-**Status:** Demo with a PHP backend and PostgreSQL persistence. No Node.js server is needed.
+**Status:** PHP demo with MySQL/MariaDB and PostgreSQL support.
 
 ## Run on a live server (cPanel subdomain)
 
-1. Upload the whole project folder to the subdomain document root (for example `public_html/panel`). Keep `.htaccess`, `includes/.htaccess` and `database/.htaccess`.
-2. In cPanel **Select PHP Version → Extensions**, enable **pdo_pgsql**. PHP 7.4 or newer works; PHP 8.x is recommended.
-3. Create a PostgreSQL database and user in cPanel. Copy `.env.example` to `.env` and enter `DB_NAME`, `DB_USER`, `DB_PASSWORD` (and `DB_HOST`/`DB_PORT` if different).
-4. Open the subdomain. On the first request the tables and two sample clinics are created automatically from `database/standalone.sql`, `schema.sql` and `panel.sql`.
+1. Restrict access to the demo folder in the hosting control panel before uploading it. There is no application login. Use only test data.
+2. For a phpMyAdmin database, enable **pdo_mysql** in PHP 8.x. Use a dedicated empty MySQL 8.0.16+ or MariaDB 10.4+ database. Give the database user CREATE, REFERENCES, SELECT, INSERT, UPDATE and DELETE permissions on that database.
+3. Upload `index.php`, `api.php`, `.htaccess`, `assets/`, `includes/`, `database/.htaccess` and `database/mysql.sql`. Preserve the hidden files. Keep the local cluster, development files and backups off the server.
+4. Place the private `.env` beside `index.php`. Use `DB_DRIVER=mysql`, the host and port supplied by the host (usually `localhost` and `3306`), and the exact database and username shown in the control panel, including any account prefix. For TLS set `DB_SSL=true` and `DB_SSL_CA` to the host's CA file path. The example file contains no password. Keep `.env` private and confirm the web server denies HTTP access to it.
+5. Open the panel. The first API request creates the MySQL tables and two demo clinics. The installer refuses an unrelated non-empty database. The PostgreSQL SQL files are for PostgreSQL only. Changing drivers does not transfer data.
+
+For a PostgreSQL host, enable **pdo_pgsql**, use `DB_DRIVER=pgsql` and the PostgreSQL port (usually `5432`), and include `database/standalone.sql`, `database/schema.sql` and `database/panel.sql`. Existing configurations with no `DB_DRIVER` use PostgreSQL.
 
 Optional: set `APP_HOST=panel.example.com` in `.env` to accept requests for that domain only.
 
@@ -21,7 +24,7 @@ Optional: set `APP_HOST=panel.example.com` in `.env` to accept requests for that
 
 For a separate PostgreSQL server, configure `.env` as above and start that server yourself. For the private database, PHP uses `pg_ctl.exe` from the matching PostgreSQL version under Program Files or from `PG_BIN`. If Apache cannot start it, double-click **Start Smile Care.cmd** and check `.local/pg_ctl.log` and `.local/postgres.log`.
 
-**Use test data only.** The demo has no authentication or access control. Anyone who can open the panel can switch clinics and roles and read the selected clinic's records. Do not enter real patient, bank, identity or API credentials. OTP, WhatsApp and Razorpay are simulations. Document, lab attachment and purchase bill fields save file names only. Clinic logos are stored in PostgreSQL.
+**Use test data only.** The demo has no authentication or access control. Anyone who can open the panel can switch clinics and roles and read the selected clinic's records. Do not enter real patient, bank, identity or API credentials. OTP, WhatsApp and Razorpay are simulations. Document, lab attachment and purchase bill fields save file names only. Clinic logos are stored in the configured database.
 
 ### Local database
 
@@ -55,7 +58,8 @@ Keep the entire `.local` folder private. It holds your working database, credent
 | `assets/css/style.css`, `assets/js/app.js`, `assets/js/table-labels.js` | The approved CSS and vanilla JS interface, moved out of the HTML unchanged. Forms use `api.php`. |
 | `assets/img/bhavi-logo.webp` | Bhavi Creations logo, shown in the header. |
 | `api.php` | Clinic API: `GET api.php` (clinics), `GET api.php?id=…` (one clinic), `POST` to add a clinic or save a form action, `GET api.php?health`. |
-| `includes/database.php` | `.env` loading, PostgreSQL connection, first-time setup with sample records, saving with revision check. |
+| `includes/database.php` | `.env` loading, driver selection, PostgreSQL connection, sample records and saving with revision checks. |
+| `includes/mysql.php`, `database/mysql.sql` | MySQL/MariaDB connection, schema, installation and clinic queries. |
 | `includes/read.php`, `includes/write.php`, `includes/sample.php` | Load clinic data, commit form actions, sample records. |
 | `includes/helpers.php`, `includes/headers.php` | Shared helpers and security headers. |
 | `database/standalone.sql`, `database/panel.sql` | Local Auth compatibility definitions and additional fields for the UI. |

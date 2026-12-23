@@ -5,11 +5,14 @@ require_once __DIR__ . '/helpers.php';
 // SQL identifiers and field lists are defined below, never taken from the request.
 function db_insert(Db $db, string $table, array $fields)
 {
+    if ($db->mysql) $fields['id'] = mysql_uuid();
     $names = array_keys($fields);
+    if ($db->mysql) $names = array_map(fn($name) => '`' . $name . '`', $names);
     $params = [];
     foreach ($names as $i => $_) $params[] = '$' . ($i + 1);
-    $sql = 'insert into ' . $table . ' (' . implode(',', $names) . ') values (' . implode(',', $params) . ') returning id';
-    return $db->query($sql, array_values($fields))['rows'][0]['id'];
+    $sql = 'insert into ' . $table . ' (' . implode(',', $names) . ') values (' . implode(',', $params) . ')';
+    $result = $db->query($sql . ($db->mysql ? '' : ' returning id'), array_values($fields));
+    return $db->mysql ? $fields['id'] : $result['rows'][0]['id'];
 }
 
 function create_clinic(Db $db, $d, array $prices)
@@ -42,10 +45,13 @@ function change(Db $db, $clinic, $action, $d, bool $sample = false)
         foreach (array_keys($fields) as $name) $sets[] = $name . '=$' . ($i++ + 3);
         return $one('update ' . $table . ' set ' . implode(',', $sets) . ' where clinic_id=$1 and id=$2', $id, ...array_values($fields));
     };
-    $next = function (string $table, string $prefix, int $start, string $field = 'number') use ($one) {
-        $row = $one("select greatest(\$2, coalesce(max(substring($field from '[0-9]+\$')::int),0)+1) n
-      from $table where clinic_id=\$1", $start);
-        return $prefix . $row['n'];
+    $next = function (string $table, string $prefix, int $start, string $field = 'number') use ($one, $db) {
+        $suffix = $db->mysql
+            ? ($field === 'code' ? 'cast(substring(code,2) as unsigned)' : "cast(substring_index(number,'-',-1) as unsigned)")
+            : "substring($field from '[0-9]+\$')::int";
+        $row = $one("select coalesce(max($suffix),0)+1 n
+      from $table where clinic_id=\$1");
+        return $prefix . max($start, (int)$row['n']);
     };
     $date = fn(string $column, $value) => $sample && truthy($value) ? [$column => $value] : [];
 
@@ -199,20 +205,22 @@ function change(Db $db, $clinic, $action, $d, bool $sample = false)
         case 'prm':
         case 'paysal': {
             $lookup('staff', v($d, 'id'));
-            $month = "date_trunc('month',current_date)::date";
-            $query("insert into payroll (clinic_id,staff_id,month) values (\$1,\$2,$month)
-        on conflict (staff_id,month) do nothing", v($d, 'id'));
+            $month = $db->mysql ? "date_format(current_date,'%Y-%m-01')" : "date_trunc('month',current_date)::date";
+            $conflict = $db->mysql ? 'on duplicate key update staff_id=staff_id' : 'on conflict (staff_id,month) do nothing';
+            $query("insert into payroll (clinic_id,staff_id,month) values (\$1,\$2,$month) $conflict", v($d, 'id'));
             if ($action === 'prm') {
                 $lop = num_of($d, 'lop');
                 require_value($lop >= 0 && $lop <= 30);
                 $one("update payroll set lop_days=\$3, advance_paise=\$4 where clinic_id=\$1 and staff_id=\$2
           and month=$month", v($d, 'id'), $lop, paise(v($d, 'adv')));
             } else {
-                $one("update payroll set paid=true, paid_on=coalesce(\$3::date,current_date), mode=\$4
+                $one("update payroll set paid=true, paid_on=coalesce(cast(\$3 as date),current_date), mode=\$4
           where clinic_id=\$1 and staff_id=\$2 and month=$month and not paid", v($d, 'id'), $sample ? v($d, 'on') : null, v($d, 'mode'));
             }
-            return $one("update payroll p set net_paise=basic_paise+allowances_paise-pf_paise-esi_paise-pt_paise-tds_paise
-        -advance_paise-round(lop_days*(basic_paise+allowances_paise)/3000)*100 from staff s
+            $updatePayroll = $db->mysql ? 'update payroll p join staff s on p.staff_id=s.id' : 'update payroll p';
+            $from = $db->mysql ? '' : 'from staff s';
+            return $one("$updatePayroll set net_paise=basic_paise+allowances_paise-pf_paise-esi_paise-pt_paise-tds_paise
+        -advance_paise-round(lop_days*(basic_paise+allowances_paise)/3000)*100 $from
         where p.clinic_id=\$1 and staff_id=\$2 and p.month=$month and p.staff_id=s.id", v($d, 'id'));
         }
         case 'exp':

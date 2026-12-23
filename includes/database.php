@@ -7,7 +7,7 @@ require_once __DIR__ . '/read.php';
 
 date_default_timezone_set('Asia/Kolkata');
 
-// Live server: put DB_NAME, DB_USER, DB_PASSWORD (optional DB_HOST, DB_PORT, DB_SSL) in .env.
+// Live server: choose mysql or pgsql in .env. Never put credentials in PHP.
 // Variables already set on the server take priority, as before.
 function load_env(): void
 {
@@ -41,14 +41,17 @@ function connection_config(): array
 {
     if (env('DB_NAME') !== '') {
         if (env('DB_USER') === '' || env('DB_PASSWORD') === '') throw new PanelError('Set DB_USER and DB_PASSWORD in .env.', 503);
-        return ['host' => env('DB_HOST', '127.0.0.1'), 'port' => (int)env('DB_PORT', '5432'), 'database' => env('DB_NAME'),
+        $driver = strtolower(env('DB_DRIVER', 'pgsql'));
+        if (!in_array($driver, ['pgsql', 'mysql'], true)) throw new PanelError('Set DB_DRIVER to mysql or pgsql in .env.', 503);
+        return ['driver' => $driver, 'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => (int)env('DB_PORT', $driver === 'mysql' ? '3306' : '5432'), 'database' => env('DB_NAME'),
             'user' => env('DB_USER'), 'password' => env('DB_PASSWORD'), 'ssl' => env('DB_SSL') === 'true'];
     }
     $home = dirname(__DIR__) . '/.local/';
     if (!is_file($home . 'smile_app.txt')) throw new PanelError('No local database is configured. Set DB_NAME, DB_USER and DB_PASSWORD in .env.', 503);
     $port = is_file($home . 'postgres-port.txt') ? (int)trim(file_get_contents($home . 'postgres-port.txt')) : 55432;
     if ($port < 1 || $port > 65535) throw new RuntimeException('Set .local/postgres-port.txt to a port number between 1 and 65535.');
-    return ['local' => true, 'host' => '127.0.0.1', 'port' => $port, 'database' => 'smile_care', 'user' => 'smile_app',
+    return ['driver' => 'pgsql', 'local' => true, 'host' => '127.0.0.1', 'port' => $port, 'database' => 'smile_care', 'user' => 'smile_app',
         'password' => trim(file_get_contents($home . 'smile_app.txt')), 'ssl' => false];
 }
 
@@ -169,7 +172,12 @@ function seed(Db $db): void
 function open_database(): Db
 {
     load_env();
-    $pdo = connect_postgres(connection_config());
+    $config = connection_config();
+    if ($config['driver'] === 'mysql') {
+        require_once __DIR__ . '/mysql.php';
+        return open_mysql_database($config);
+    }
+    $pdo = connect_postgres($config);
     $pdo->exec("set timezone to 'Asia/Kolkata'");
     $db = new Db($pdo);
     // Tables and sample records are created once, on the first request.

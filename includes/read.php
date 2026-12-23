@@ -145,10 +145,16 @@ function clinic_query(): string
 
 function read_clinic(Db $db, $id)
 {
-    // The row is returned as JSON so arrays, numbers and booleans keep their types.
-    $rows = $db->query('select row_to_json(x)::text j from (' . clinic_query() . ') x', [$id])['rows'];
-    if (!$rows) return null;
-    $row = json_decode($rows[0]['j']);
+    if ($db->mysql) {
+        // All lists and the revision must come from the same snapshot.
+        $read = fn(Db $db) => mysql_clinic_row($db, $id);
+        $row = $db->pdo->inTransaction() ? $read($db) : transaction($db, $read);
+        if (!$row) return null;
+    } else {
+        $rows = $db->query('select row_to_json(x)::text j from (' . clinic_query() . ') x', [$id])['rows'];
+        if (!$rows) return null;
+        $row = json_decode($rows[0]['j']);
+    }
     $data = new stdClass();
     foreach ($row as $key => $value) {
         if (!in_array($key, ['messages', 'payroll', 'handle', 'reels', 'prices'], true)) $data->$key = $value;
@@ -180,6 +186,11 @@ function read_clinic(Db $db, $id)
 // Returns the JSON text of the clinic list.
 function list_clinics(Db $db): string
 {
+    if ($db->mysql) {
+        return json_out($db->query('select id, name, city, doctor_contact contact, logo_path logo, plan,
+            client_since since, (select count(*) from patients where clinic_id=c.id) patients
+            from clinics c where is_active order by seq')['rows']);
+    }
     $rows = $db->query("select coalesce(json_agg(c),'[]')::text j from (select id, name, city, doctor_contact contact, logo_path logo,
     plan, client_since::text since, (select count(*)::int from patients where clinic_id=c.id) patients
     from clinics c where is_active order by seq) c")['rows'];

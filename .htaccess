@@ -1,4 +1,4 @@
-# Smile Care Panel runs on plain PHP + PostgreSQL. No Node.js server is needed.
+# Smile Care Panel uses PHP with MySQL/MariaDB or PostgreSQL.
 Options -Indexes
 DirectoryIndex index.php
 

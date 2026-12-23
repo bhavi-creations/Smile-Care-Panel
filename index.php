@@ -1,5 +1,5 @@
 <?php
-// Smile Care Panel: the interface. Data is loaded from api.php (PHP + PostgreSQL).
+// Smile Care Panel loads clinic data from api.php.
 require __DIR__ . '/includes/headers.php';
 send_panel_headers();
 header('Content-Type: text/html; charset=utf-8');

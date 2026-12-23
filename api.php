@@ -74,10 +74,13 @@ try {
     json_response($error->status, ['error' => $error->getMessage()]);
 } catch (PDOException $error) {
     $code = (string)($error->errorInfo[0] ?? $error->getCode());
-    if (preg_match('/^(22|23)/', $code)) json_response(400, ['error' => 'Check dates, numbers and required fields. No changes saved.']);
+    $mysql = strtolower(env('DB_DRIVER')) === 'mysql';
+    if (preg_match('/^(22|23)/', $code) || ($mysql && in_array($error->errorInfo[1] ?? 0, [1265, 1366, 3819, 4025], true))) {
+        json_response(400, ['error' => 'Check dates, numbers and required fields. No changes saved.']);
+    }
     error_log('Smile Care request failed ' . $code . ' ' . $error->getMessage());
     if (substr($code, 0, 2) === '08' && env('DB_NAME') !== '') {
-        json_response(503, ['error' => 'Could not connect to PostgreSQL. Check the database settings in .env and that the server is running, then reload.']);
+        json_response(503, ['error' => 'Could not connect to the database. Check the settings in .env and that the server is running, then reload.']);
     }
     json_response(500, ['error' => 'Database request failed. Check the server and reload before retrying.']);
 } catch (Throwable $error) {

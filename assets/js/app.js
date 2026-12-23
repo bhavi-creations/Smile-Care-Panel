@@ -187,7 +187,7 @@ V.dash=()=>{
  const low=S.stock.filter(s=>s.qty<s.min);
  const fu=S.notes.filter(n=>n.next&&n.next<=d(7)&&n.next>=d(-30)).sort((a,b)=>a.next.localeCompare(b.next));
  const doc=isDoc();
- return `<p class="note">Local PostgreSQL demo · Changes are saved. Use test data only.${doc?'':' Front desk view: income, expenses, salaries, stock, banners and settings are hidden.'}</p>
+ return `<p class="note">Smile Care demo · Changes are saved. Use test data only.${doc?'':' Front desk view: income, expenses, salaries, stock, banners and settings are hidden.'}</p>
  <h1>${doc?`${rs(coll)} collected this month, ${rs(coll-sp.all)} left after spending`:`${today.length} appointments today`}</h1>
  <div class="kpis">
   <div class="kpi hi">${ic('appt')}<span>Appointments today</span><b>${today.length}</b></div>
@@ -779,7 +779,7 @@ listen('submit',async e=>{
 
 async function start(){
  if(location.protocol==='file:'){
-  app.innerHTML='<main class="main"><h1>Smile Care Panel</h1><p>Open this folder through Apache (XAMPP or your web server) to connect to PostgreSQL.</p><a href="http://localhost/Smile-Care-Panel/">Open the local panel</a></main>';
+  app.innerHTML='<main class="main"><h1>Smile Care Panel</h1><p>Open this folder through Apache (XAMPP or your web server) to connect to the database.</p><a href="http://localhost/Smile-Care-Panel/">Open the local panel</a></main>';
   return;
  }
  try{

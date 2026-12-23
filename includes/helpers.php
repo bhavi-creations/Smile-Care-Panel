@@ -166,10 +166,12 @@ function pg_array(array $list): string
 class Db
 {
     public PDO $pdo;
+    public bool $mysql;
 
     public function __construct(PDO $pdo)
     {
         $this->pdo = $pdo;
+        $this->mysql = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
     }
 
     /** @return array{rows: array, rowCount: int} */
@@ -180,13 +182,17 @@ class Db
         } else {
             $params = [];
             $sql = preg_replace_callback('/\$(\d+)/', function ($m) use (&$params, $values) {
-                $params[] = pg_value($values[(int)$m[1] - 1] ?? null);
+                $value = $values[(int)$m[1] - 1] ?? null;
+                if (!$this->mysql) $value = pg_value($value);
+                elseif (is_array($value)) $value = json_out($value);
+                elseif (is_bool($value)) $value = (int)$value;
+                $params[] = $value;
                 return '?';
             }, $sql);
             $stmt = $this->pdo->prepare($sql);
             $stmt->execute($params);
         }
         $rows = $stmt->columnCount() ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
-        return ['rows' => $rows, 'rowCount' => $stmt->rowCount()];
+        return ['rows' => $rows, 'rowCount' => $stmt->columnCount() ? count($rows) : $stmt->rowCount()];
     }
 }
